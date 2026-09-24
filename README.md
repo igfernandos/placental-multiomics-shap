@@ -1,0 +1,39 @@
+# Placental Multi-Omics Classification (XGBoost + SHAP)
+
+Analysis code and supplementary data tables for:
+
+> Integrated Multi-Omics Classification and Explainable Predictive Modeling (SHAP) Define Key Biomarker Signatures in Placental Dysfunction
+> Igor Fernando dos Santos, University of Campinas (UNICAMP)
+> [journal / DOI to be added upon publication]
+
+## What this is
+
+FDR + ANOVA feature selection, an XGBoost classifier, and SHAP-based feature ranking applied to a public multi-omics (transcriptomic, proteomic, metabolomic) placental dataset, to discriminate placental dysfunction (preeclampsia, fetal growth restriction, spontaneous preterm delivery) from healthy controls. Includes cross-validated evaluation, a label-permutation significance test, PLS feature-network analysis, and subgroup statistics.
+
+The source dataset was originally described by Barak et al. (2023), *Integrated unbiased multiomics defines disease-independent placental clusters in common obstetrical syndromes*, BMC Med. 21, 349. DOI: [10.1186/s12916-023-03054-8](https://doi.org/10.1186/s12916-023-03054-8).
+
+## Files
+
+- `multiomics_shap_pipeline.py` — main pipeline: feature selection, XGBoost training, SHAP ranking, cross-validated evaluation (ROC/PRC/confusion matrix/learning curve), PLS network export, K-feature-count optimization, and subgroup statistics. Reproduces every number and figure in the paper's Results section.
+- `permutation_test.py` — label-permutation (Y-scrambling) significance test for the locked K=800 model; derives the empirical p-value reported in the Results and Discussion.
+- `data/Table_S1_Subgroup_Statistics_Top20.csv` — Kruskal-Wallis and Dunn's post-hoc (FDR-adjusted) statistics for the 20 SHAP-prioritized biomarkers across disease subgroups.
+- `data/Table_S2_Clinical_Comparison_Original_vs_Analytic_Cohort.xlsx` — clinical characteristics of the original cohort vs. the 216-sample analytic subset used for modeling.
+- `data/Table_S3_Full_PLS_Network.csv` — complete pairwise PLS correlation table (43,420 rows) underlying the feature-network figure in the paper.
+
+## Running the code
+
+```
+pip install -r requirements.txt
+```
+
+The scripts expect the original Barak et al. (2023) omics tables (RNA-seq, proteomics, metabolomics, and clinical/diagnosis files) in a local `Fonte/` folder — see the file paths in `CONFIG` at the top of `multiomics_shap_pipeline.py`. These raw data files are not redistributed here; obtain them from the original study's repository.
+
+XGBoost hyperparameters are fixed a priori (not tuned) and identical between `multiomics_shap_pipeline.py` and `permutation_test.py`, so the permutation null distribution reflects the exact same model used for the reported results.
+
+## Citation
+
+If you use this code, please cite the paper above. If you use the underlying dataset, please also cite Barak et al. (2023).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
