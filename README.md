@@ -14,11 +14,12 @@ The source dataset was originally described by Barak et al. (2023), *Integrated 
 
 ## Files
 
-- `multiomics_shap_pipeline.py` — main pipeline: feature selection, XGBoost training, SHAP ranking, cross-validated evaluation (ROC/PRC/confusion matrix/learning curve), PLS network export, K-feature-count optimization, and subgroup statistics. Reproduces every number and figure in the paper's Results section.
+- `multiomics_shap_pipeline.py` — main pipeline: feature selection, XGBoost training, SHAP ranking, cross-validated evaluation (ROC/PRC/confusion matrix/learning curve), PLS network export, K-feature-count optimization, and subgroup statistics. Implements the analyses reported in the paper. The exact SHAP ranking may vary with the installed XGBoost version.
 - `permutation_test.py` — label-permutation (Y-scrambling) significance test for the locked K=800 model; derives the empirical p-value reported in the Results and Discussion.
+- `gestational_age_analysis.py` — influence of gestational age on the 20-feature signature: comparison with preterm controls, gestational-age-adjusted models, ASCA+, and discrimination among samples of similar gestational age.
 - `data/Table_S1_Subgroup_Statistics_Top20.csv` — Kruskal-Wallis and Dunn's post-hoc (FDR-adjusted) statistics for the 20 SHAP-prioritized biomarkers across disease subgroups.
 - `data/Table_S2_Clinical_Comparison_Original_vs_Analytic_Cohort.xlsx` — clinical characteristics of the original cohort vs. the 216-sample analytic subset used for modeling.
-- `data/Table_S3_Full_PLS_Network.csv` — complete pairwise PLS correlation table (43,420 rows) underlying the feature-network figure in the paper.
+- `data/Table_S3_Full_PLS_Network.csv` — complete pairwise PLS correlation table (15,980 rows) underlying the feature-network figure in the paper.
 
 ## Running the code
 
