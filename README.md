@@ -6,7 +6,7 @@ Analysis code and supplementary data tables for:
 > Igor Fernando dos Santos, University of Campinas (UNICAMP)
 > [journal / DOI to be added upon publication]
 
-## What this is
+## Project information
 
 FDR + ANOVA feature selection, an XGBoost classifier, and SHAP-based feature ranking applied to a public multi-omics (transcriptomic, proteomic, metabolomic) placental dataset, to discriminate placental dysfunction (preeclampsia, fetal growth restriction, spontaneous preterm delivery) from healthy controls. Includes cross-validated evaluation, a label-permutation significance test, PLS feature-network analysis, and subgroup statistics.
 
