@@ -2,8 +2,8 @@
 
 Analysis code and supplementary data tables for:
 
-> Integrated Multi-Omics Classification and Explainable Predictive Modeling (SHAP) Define Key Biomarker Signatures in Placental Dysfunction
-> Igor Fernando dos Santos, University of Campinas (UNICAMP)
+> Integrated Multi-Omics Classification and Explainable Predictive Modelling (SHAP) Define Key Biomarker Signatures in Placental Dysfunction
+> Igor Fernando dos Santos, Carla de Moraes Salgado, Maria Cristina Cintra Gomes-Marcondes. Department of Structural and Functional Biology, Institute of Biology, University of Campinas (UNICAMP), Brazil
 > [journal / DOI to be added upon publication]
 
 ## Project information
