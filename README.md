@@ -2,7 +2,7 @@
 
 Analysis code and supplementary data tables for:
 
-> Integrated Multi-Omics Classification and Explainable Predictive Modelling (SHAP) Define Key Biomarker Signatures in Placental Dysfunction
+> Explainable machine learning (XGBoost and SHAP) on integrated multi-omic data identifies a shared biomarker signature of placental dysfunction
 > Igor Fernando dos Santos, Carla de Moraes Salgado, Maria Cristina Cintra Gomes-Marcondes. Department of Structural and Functional Biology, Institute of Biology, University of Campinas (UNICAMP), Brazil
 > [journal / DOI to be added upon publication]
 
