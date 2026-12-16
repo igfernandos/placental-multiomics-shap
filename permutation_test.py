@@ -1,8 +1,6 @@
-# -*- coding: utf-8 -*-
 """
-Label-permutation (Y-scrambling) significance test for the K=800 XGBoost pipeline.
-Re-fits the locked model on shuffled labels to build a null AUC distribution and
-derive an empirical p-value for the observed cross-validated performance.
+Label-permutation test for the K=800 XGBoost pipeline: the model is refitted on
+shuffled labels to obtain a null AUC distribution and an empirical p-value.
 """
 
 import numpy as np
@@ -19,9 +17,8 @@ from sklearn.base import BaseEstimator, TransformerMixin
 
 
 class FDRFilterTransformer(BaseEstimator, TransformerMixin):
-    """NumPy-only variant of the FDR filter used in multiomics_shap_pipeline.py,
-    with explicit guards for zero-variance / single-sample columns so it never
-    raises mid-permutation."""
+    """Same FDR filter as in multiomics_shap_pipeline.py, on arrays; columns
+    without variance get p = 1."""
 
     def __init__(self, threshold=0.05):
         self.threshold = threshold
@@ -59,9 +56,7 @@ CONFIG = {
     "scale_weight": 57 / 159,
 }
 
-# Must mirror XGB_PARAMS in multiomics_shap_pipeline.py so the null distribution
-# is generated with the exact same model used for the reported results.
-# n_jobs=1 here (vs. -1 in the main script) since permutations are the outer loop.
+# same hyperparameters as multiomics_shap_pipeline.py; n_jobs=1 because the permutations are the outer loop
 XGB_PARAMS_LOCKED = dict(
     objective='binary:logistic',
     scale_pos_weight=CONFIG["scale_weight"],
@@ -77,7 +72,7 @@ XGB_PARAMS_LOCKED = dict(
     n_jobs=1,
 )
 
-print("Loading and aligning omics tables...")
+print("Loading data")
 df_Y_raw = pd.read_csv(CONFIG["file_target"]).set_index('case')
 df_Y_raw.index = df_Y_raw.index.astype(str).str.strip().str.replace('-', '.', regex=False)
 y_encoded = LabelEncoder().fit_transform(df_Y_raw['Condition'])
@@ -95,9 +90,8 @@ df_X = df_X.loc[:, ~df_X.columns.duplicated()]
 
 X_final = df_X.values
 y_final = df_Y.loc[idx].values
-print(f"Aligned dataset: X={X_final.shape[0]} samples, y={y_final.shape[0]} samples")
+print(f"{X_final.shape[0]} samples")
 
-print("Running permutation audit for K=800...")
 skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
 eval_pipeline = Pipeline([
@@ -107,7 +101,7 @@ eval_pipeline = Pipeline([
     ('xgb', xgb.XGBClassifier(**XGB_PARAMS_LOCKED)),
 ])
 
-# Observed score, real labels.
+# observed AUC
 real_fold_aucs = []
 for tr_idx, te_idx in skf.split(X_final, y_final):
     eval_pipeline.fit(X_final[tr_idx], y_final[tr_idx])
@@ -117,13 +111,12 @@ for tr_idx, te_idx in skf.split(X_final, y_final):
 real_score = np.mean(real_fold_aucs)
 print(f"Observed AUC (K=800): {real_score:.4f}")
 
-# Null distribution: refit on shuffled labels, done manually (rather than sklearn's
-# permutation_test_score) to keep the exact same CV/pipeline path as the real run.
+# null distribution: same CV splits and pipeline, shuffled labels
 np.random.seed(42)
 n_perm = 100
 permuted_scores = []
 
-print(f"Running {n_perm} label permutations...")
+print(f"{n_perm} permutations")
 for i in range(n_perm):
     y_perm = np.random.permutation(y_final)
     perm_fold_aucs = []
@@ -138,11 +131,10 @@ for i in range(n_perm):
 permuted_scores = np.array(permuted_scores)
 pvalue = (np.sum(permuted_scores >= real_score) + 1.0) / (n_perm + 1.0)
 
-print("\n--- permutation test results ---")
+print("\nPermutation test")
 print(f"Observed AUC: {real_score:.4f}")
 print(f"Permuted AUC (mean +/- SD): {permuted_scores.mean():.4f} +/- {permuted_scores.std():.4f}")
 print(f"Empirical p-value: {pvalue:.4f}")
-print("Result: signal exceeds the null distribution." if pvalue < 0.05 else "Result: did not beat the null distribution.")
 
 results_path = "permutation_test_results.txt"
 with open(results_path, "w", encoding="utf-8") as f:
@@ -151,12 +143,12 @@ with open(results_path, "w", encoding="utf-8") as f:
     f.write(f"Permuted AUC (mean +/- SD): {permuted_scores.mean():.4f} +/- {permuted_scores.std():.4f}\n")
     f.write(f"Empirical p-value: {pvalue:.4f}\n")
 
-# Balanced accuracy at the Youden-optimal threshold, using the same pipeline and CV split.
+# balanced accuracy at the Youden threshold
 y_prob_cv = cross_val_predict(eval_pipeline, X_final, y_final, cv=skf, method='predict_proba', n_jobs=-1)[:, 1]
 fpr, tpr, thresholds = roc_curve(y_final, y_prob_cv)
 youden_threshold = thresholds[np.argmax(tpr - fpr)]
 y_pred_youden = (y_prob_cv >= youden_threshold).astype(int)
 balanced_accuracy = balanced_accuracy_score(y_final, y_pred_youden)
 
-print(f"\nYouden-optimal threshold: {youden_threshold:.4f}")
-print(f"Balanced accuracy at that threshold: {balanced_accuracy:.4f} ({balanced_accuracy*100:.1f}%)")
+print(f"\nYouden threshold: {youden_threshold:.4f}")
+print(f"Balanced accuracy: {balanced_accuracy:.4f}")

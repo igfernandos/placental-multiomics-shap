@@ -1,14 +1,11 @@
 """Partial external validation of the transcriptomic component of the 20-feature signature.
 
-Of the 20 SHAP-prioritized features, 15 are transcripts; these are tested in independent placental
-transcriptome datasets from GEO (proteins and metabolites have no comparable public placental data).
+15 of the 20 features are transcripts and are tested in four GEO placental datasets.
 
-1. Direction of change: case vs. control effect (Cliff's delta) of each gene in each external dataset,
-   compared with the direction in the discovery cohort (sign test).
-2. Locked signature score: mean of the within-dataset z-scores of the available genes, each signed by its
-   direction in the discovery cohort; no parameter is estimated in the external data except the z-scaling.
-3. Transferred classifier: XGBoost with the paper's hyperparameters, trained on the discovery cohort with
-   the genes available in each external dataset and applied unchanged to the external samples.
+1. Cliff's delta (case vs. control) of each gene, compared with the discovery direction (sign test).
+2. Signature score: mean of the within-dataset z-scores of the available genes, each signed by its
+   direction in the discovery cohort.
+3. XGBoost trained on the discovery cohort with the genes available in each dataset, applied unchanged.
 ROC-AUC with stratified bootstrap 95% CI.
 
 Run from the folder that contains Fonte/ (the discovery data). The GEO files are expected in a
@@ -24,10 +21,7 @@ warnings.filterwarnings('ignore')
 HERE = os.path.dirname(os.path.abspath(__file__))
 GEO, OUT = os.path.join(HERE, 'dados_GEO'), os.path.join(HERE, 'resultados')
 os.makedirs(OUT, exist_ok=True)
-_ga = next(p for p in (os.path.join(HERE, 'gestational_age_analysis.py'),
-                       os.path.join(HERE, '..', 'placental-multiomics-shap', 'gestational_age_analysis.py'))
-           if os.path.exists(p))
-spec = importlib.util.spec_from_file_location('ga', _ga)
+spec = importlib.util.spec_from_file_location('ga', os.path.join(HERE, 'gestational_age_analysis.py'))
 ga = importlib.util.module_from_spec(spec); spec.loader.exec_module(ga)
 GENES = ['CACNA1D', 'NTRK2', 'BEST4', 'LINC00551', 'ENO1', 'ZNF718', 'LINC02481', 'CD80', 'SNHG26', 'TREM1', 'FAM89B',
          'ANTXRL', 'HOXB6', 'MTHFD2', 'CUBN']
@@ -69,7 +63,7 @@ def auc_ci(y, p):
     return roc_auc_score(y, p), *np.percentile(b, [2.5, 97.5])
 
 
-# ---------- external datasets: expression (samples x genes, log scale), case label, group ----------
+# loaders: return expression (samples x genes, log scale), group, gestational age
 def gse203507():
     m = series_meta('GSE203507')
     m = m[m['ch:tissue'].str.contains('villous')]
@@ -178,7 +172,7 @@ if __name__ == '__main__':
                 r['GA_cases'] = f'{g_[y == 1].mean():.1f}'
                 r['GA_controls'] = f'{g_[y == 0].mean():.1f}'
                 r['GA_alone_auc'] = roc_auc_score(y, -g_)
-                # does the score add information beyond gestational age? likelihood-ratio test, logistic models
+                # likelihood-ratio test: score added to a logistic model with gestational age
                 for k, p in (('score', score), ('xgb', prob)):
                     s_ = stats.zscore(p.loc[idx].values)
                     base = Logit(y, np.column_stack([np.ones(len(y)), g_])).fit(disp=0)

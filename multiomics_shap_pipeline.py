@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Multi-omics (RNA-seq, metabolomics, proteomics) classifier for placental dysfunction.
 FDR + ANOVA feature selection, XGBoost/SHAP ranking, cross-validated evaluation,
@@ -36,9 +35,8 @@ from sklearn.pipeline import Pipeline
 
 
 class FDRFilterTransformer(BaseEstimator, TransformerMixin):
-    """Keeps only columns whose Welch t-test (case vs. control) survives
-    Benjamini-Hochberg FDR correction. Falls back to the full column set
-    if nothing passes, so downstream steps never see zero features."""
+    """Welch t-test per column with Benjamini-Hochberg correction; keeps columns
+    with q < threshold (all columns if none pass)."""
 
     def __init__(self, threshold=0.05):
         self.threshold = threshold
@@ -80,7 +78,7 @@ CONFIG = {
     "k_features": 800,
     "scale_weight": 57 / 159,
     "group_order": ['Control', 'FGR', 'FGR+HDP', 'PTD', 'Severe PE'],
-    "group_palette": ['#95a5a6', '#2980b9', '#d35400', '#16a085', '#c0392b'],  # gray/blue/orange/green/red
+    "group_palette": ['#95a5a6', '#2980b9', '#d35400', '#16a085', '#c0392b'],
 }
 
 for d in [CONFIG["dir_fonte"], CONFIG["dir_plots"], CONFIG["dir_cache"], CONFIG["dir_planilhas"], CONFIG["dir_cytoscape"]]:
@@ -105,8 +103,7 @@ mpl.rcParams.update({
 })
 sns.set_theme(style="ticks", rc={'axes.facecolor': 'white', 'figure.facecolor': 'white'})
 
-# Hyperparameters are fixed a priori (not tuned) and reused verbatim by permutation_test.py,
-# so the null distribution is generated with the exact same model as the reported results.
+# fixed hyperparameters (not tuned); the same values are used in permutation_test.py
 XGB_PARAMS = dict(
     objective='binary:logistic',
     scale_pos_weight=CONFIG["scale_weight"],
@@ -133,7 +130,7 @@ def identify_omics_platform(name):
     return 'Other'
 
 
-# --- data loading -----------------------------------------------------------
+# data loading
 log.info("Loading datasets")
 df_Y_raw = pd.read_csv(CONFIG["file_target"]).set_index('case')
 df_Y_raw.index = df_Y_raw.index.astype(str).str.strip().str.replace('-', '.', regex=False)
@@ -156,8 +153,8 @@ df_X_final = df_X_final.loc[:, ~df_X_final.columns.duplicated()]
 X_raw_all = df_X_final.values
 y_raw_all = df_Y.loc[raw_idx].values
 
-# --- feature discovery: FDR filter + SelectKBest + XGBoost + SHAP -----------
-log.info("Training XGBoost model and computing SHAP values")
+# feature discovery: FDR filter + SelectKBest + XGBoost + SHAP
+log.info("Training XGBoost and computing SHAP values")
 X_train, X_test, y_train, y_test = train_test_split(
     X_raw_all, y_raw_all, test_size=0.2, random_state=42, stratify=y_raw_all
 )
@@ -197,8 +194,8 @@ top_20_features_names = (
 )
 X_top20_raw = df_X_final[top_20_features_names].values
 
-# --- cross-validated evaluation with Youden threshold optimization ----------
-log.info("Running cross-validated evaluation with Youden threshold optimization")
+# cross-validated evaluation with Youden threshold optimization
+log.info("Cross-validated evaluation")
 skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
 pipe_800 = Pipeline([
@@ -216,9 +213,8 @@ pipe_top20 = Pipeline([
 
 
 def bootstrap_ci_metrics(y_data, cv_probs, threshold, n_boot=2000, seed=42, ci=95):
-    """95% CI via percentile bootstrap (2000 resamples) of pooled out-of-fold
-    predictions. Balanced accuracy, sensitivity and specificity are computed
-    at the fixed Youden threshold."""
+    """Percentile bootstrap CI of the pooled out-of-fold predictions. Balanced
+    accuracy, sensitivity and specificity use the fixed Youden threshold."""
     rng = np.random.RandomState(seed)
     y_data = np.asarray(y_data)
     cv_probs = np.asarray(cv_probs)
@@ -310,7 +306,7 @@ def run_and_save_validation(pipe, X_data, y_data, label_suffix):
 
     metrics_path = os.path.join(CONFIG["dir_planilhas"], f"Evaluation_Metrics_{label_suffix}.txt")
     with open(metrics_path, "w", encoding="utf-8") as f:
-        f.write("=== RESULTS ===\n")
+        f.write("Results\n")
         f.write(f"Optimal Youden Threshold: {optimal_threshold:.4f}\n\n")
         f.write(f"ROC-AUC: {roc_auc_final:.4f} (95% CI: {ci['auc'][0]:.4f}-{ci['auc'][1]:.4f})\n")
         f.write(f"AUPRC: {auprc_final:.4f} (95% CI: {ci['auprc'][0]:.4f}-{ci['auprc'][1]:.4f})\n")
@@ -357,7 +353,7 @@ def run_and_save_validation(pipe, X_data, y_data, label_suffix):
 run_and_save_validation(pipe_top20, X_top20_raw, y_raw_all, "Top20")
 run_and_save_validation(pipe_800, X_raw_all, y_raw_all, "Full_Pipeline")
 
-# --- PLS regression + Cytoscape export --------------------------------------
+# PLS regression + Cytoscape export
 log.info("Exporting Cytoscape TSVs")
 top_20_hubs = list(top_20_features_names)
 pls_cache_path = os.path.join(CONFIG["dir_cache"], "modelo_pls.pkl")
@@ -367,9 +363,9 @@ if os.path.exists(pls_cache_path):
     df_relations = joblib.load(pls_cache_path)
     if 'Feature_SHAP_Target' in df_relations.columns:
         recompute_pls = False
-        log.info("PLS cache validated")
+        log.info("Using cached PLS results")
     else:
-        log.info("Legacy cache schema detected, recomputing PLS regression")
+        log.info("Old PLS cache format, recomputing")
 
 if recompute_pls:
     feature_to_idx = {name: i for i, name in enumerate(selected_features_names)}
@@ -412,7 +408,7 @@ for hub in top_20_hubs[:5]:
         'Is_Hub': ['Yes' if n == hub else 'No' for n in unique_nodes],
     }).to_csv(os.path.join(CONFIG["dir_cytoscape"], f"{safe_name}_Nodes.tsv"), sep='\t', index=False)
 
-# --- subgroup statistics -----------------------------------------------------
+# subgroup statistics
 log.info("Computing subgroup statistics")
 id_columns = ['Condition', 'case']
 
@@ -475,7 +471,7 @@ if not df_combined.empty:
         os.path.join(CONFIG["dir_planilhas"], "subgroup_analysis.csv"), index=False
     )
 
-    # --- heatmap + boxplots --------------------------------------------------
+    # heatmap + boxplots
     log.info("Generating heatmap and boxplots")
     try:
         df_heatmap_prep = df_combined.groupby(['Condition', 'Feature'])['Expression'].mean().unstack(level=0)[CONFIG["group_order"]]
@@ -583,18 +579,18 @@ if not df_combined.empty:
         plt.savefig(os.path.join(CONFIG["dir_plots"], f"gallery_{platform_name}.png"), dpi=300)
         plt.close()
 
-# --- feature-count (K) optimization -----------------------------------------
+# feature-count (K) optimization
 k_cache_path = os.path.join(CONFIG["dir_cache"], "k_validation_results.pkl")
 k_curve_path = os.path.join(CONFIG["dir_plots"], "ML_Eval_6_K_Validation_Curve.png")
 
 if os.path.exists(k_cache_path) and os.path.exists(k_curve_path):
-    log.info("K validation cache found, skipping")
+    log.info("Using cached K results")
 else:
-    log.info("Running K-hyperparameter validation")
+    log.info("Evaluating K")
 
     X_kcheck = np.array(X_raw_all)
     y_kcheck = np.array(y_raw_all).astype(np.int32).ravel()
-    log.info(f"Class distribution — Control: {np.sum(y_kcheck==0)}, Dysfunction: {np.sum(y_kcheck==1)}")
+    log.info(f"Controls: {np.sum(y_kcheck==0)}, cases: {np.sum(y_kcheck==1)}")
 
     skf_k = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     k_values = [10, 50, 100, 200, 500, 800, 1000, 2000, 3200]
